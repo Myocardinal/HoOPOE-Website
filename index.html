@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HoOPOE: A Holography-Optimized Perceptual ObjectivE function</title>
+  <meta name="description" content="HoOPOE is a CGH-specific, perceptually-aware loss function that hides speckles from human vision.">
+  <link rel="preload" href="assets/fonts/OldStandardTT-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <img class="masthead-bird" src="assets/img/hoopoe.jpg" alt="A Eurasian hoopoe with its crest raised" width="200" height="200" onerror="this.hidden = true">
+  <h1><span class="proj">HoOPOE</span>: A Holography-Optimized Perceptual ObjectivE function</h1>
+  <ul class="authors">
+    <li>Ethan Chen<sup>1,2</sup></li>
+    <li>Xi Peng<sup>3</sup></li>
+    <li>Alexandre Chapiro<sup>2</sup></li>
+    <li>Dario Seyb<sup>2</sup></li>
+    <li>Michael Grundmann<sup>2</sup></li>
+    <li>Carl Marshall<sup>2</sup></li>
+    <li>Sushant Kondguli<sup>2</sup></li>
+    <li>Praneeth Chakravarthula<sup>3</sup></li>
+    <li>Yuhao Zhu<sup>1</sup></li>
+  </ul>
+  <ul class="affiliations">
+    <li><sup>1</sup>University of Rochester</li>
+    <li><sup>2</sup>Meta</li>
+    <li><sup>3</sup>University of North Carolina at Chapel Hill</li>
+  </ul>
+
+  <nav class="links" aria-label="Paper resources">
+    <a class="link-card" href="https://dl.acm.org/doi/10.1145/3829340.3842313">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z M14 2v6h6 M9 13h8 M9 17h8"/></svg>
+      Paper
+    </a>
+    <a class="link-card" href="https://dl.acm.org/doi/suppl/10.1145/3829340.3842313/suppl_file/supplementary.pdf">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z M14 2v6h6 M12 11v8 M8 15h8"/></svg>
+      Supplementary
+    </a>
+    <a class="link-card" href="#">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16"/></svg>
+      Code
+    </a>
+    <span class="link-card disabled" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3z M10 9l5 3-5 3z M8 21h8"/></svg>
+      Talk (coming soon!)
+    </span>
+  </nav>
+</header>
+
+<main>
+
+<section id="abstract">
+  <h2>Abstract</h2>
+  <p>
+    Holographic devices must reconstruct an entire light field given a finite number of spatial light modulator (SLM) pixels,
+    and must do so using scalar-wave diffraction from coherent illumination alone.
+    As a result, computer-generated holography (CGH) often has speckling artifacts.
+    We propose HoOPOE (Holography-Optimized Perceptual ObjectivE function), a CGH-specific, perceptually-aware loss function that hides speckles from human vision.
+    HoOPOE is effective for CGH optimizations because it accounts for the human visual system's sensitivity to spatio-temporal frequencies and color,
+    and its parameters are tuned to maximize its performance as a loss function for CGH.
+    We use HoOPOE to generate holograms for mesh-derived focal stacks.
+    We then conduct a user study to benchmark HoOPOE-generated holograms against existing loss functions.
+    HoOPOE yields the most visually pleasing results; users prefer HoOPOE 68% of the time over the next best objective function on average.
+  </p>
+</section>
+
+<section id="method">
+  <h2>How HoOPOE works</h2>
+  <p>
+    HoOPOE takes as input a reference video and a test video, and outputs a loss value representing the perceptual difference between the two.
+    Both videos are decomposed into bins of color, spatial frequency, and temporal frequency.
+    An interactive demonstration of said decomposition can be found below:
+  </p>
+
+  <figure class="decomp">
+    <div class="stage-wrap">
+      <canvas id="decomp-stage" aria-label="Animation of HoOPOE decomposing a hoopoe video into chromatic, spatial, and temporal bins"></canvas>
+    </div>
+    <div class="stage-controls">
+      <div class="steps" role="tablist" aria-label="Decomposition step">
+        <button type="button" role="tab" data-step="0">Input</button>
+        <button type="button" role="tab" data-step="1">Chromatic Decomposition</button>
+        <button type="button" role="tab" data-step="2">Spatial Decomposition</button>
+        <button type="button" role="tab" data-step="3">Temporal Decomposition</button>
+      </div>
+      <button type="button" class="replay" id="decomp-replay">Replay</button>
+    </div>
+    <figcaption id="decomp-caption" aria-live="polite"></figcaption>
+  </figure>
+</section>
+
+<section id="loss">
+  <h2>Loss formulation</h2>
+  <p>
+    The loss is a weighted error across the bins between the reference and test videos:
+  </p>
+  <div class="equation" role="math" aria-label="l HoOPOE equals the sum over c, s, t of w c s times w t divided by the size of P s t c, times the sum over pixels p in P s t c of the squared difference between L ref and L test.">
+    <i>l</i><sub>HoOPOE</sub> =
+    <span class="sum">&Sigma;<sub><i>c</i>,<i>s</i>,<i>t</i></sub></span>
+    <span class="frac"><span><i>w</i><sub><i>c</i>,<i>s</i></sub> &middot; <i>w</i><sub><i>t</i></sub></span><span>&#8214;<i>P</i><sub><i>s</i>,<i>t</i>,<i>c</i></sub>&#8214;</span></span>
+    <span class="sum">&Sigma;<sub><i>p</i> &isin; <i>P</i><sub><i>s</i>,<i>t</i>,<i>c</i></sub></sub></span>
+    (<i>L</i><sub>ref</sub>(<i>p</i>,<i>c</i>,<i>s</i>,<i>t</i>) &minus; <i>L</i><sub>test</sub>(<i>p</i>,<i>c</i>,<i>s</i>,<i>t</i>))<sup>2</sup>
+  </div>
+  <p>
+    Each combination of color channel <i>c</i> and spatial band <i>s</i> has a weight <i>w</i><sub><i>c</i>,<i>s</i></sub>,
+    and each temporal band <i>t</i> has a weight <i>w</i><sub><i>t</i></sub>.
+    The weights set how much the error in each bin counts toward the loss.
+  </p>
+
+</section>
+
+<section id="decomposition-visualization">
+  <h2>Decomposition visualization</h2>
+  <p>
+    Pick a bin to see the reference and test videos in that bin, and the error between them.
+    The test video here is the reference with simulated hologram speckle.
+  </p>
+  <div class="explorer">
+    <div class="explorer-views">
+      <figure>
+        <canvas id="explorer-ref" width="448" height="448" aria-label="Reference video, selected bin"></canvas>
+        <figcaption>Reference</figcaption>
+      </figure>
+      <figure>
+        <canvas id="explorer-test" width="448" height="448" aria-label="Test video, selected bin"></canvas>
+        <figcaption>Test</figcaption>
+      </figure>
+      <figure>
+        <canvas id="explorer-diff" width="448" height="448" aria-label="Error map between test and reference, selected bin"></canvas>
+        <figcaption>Error map</figcaption>
+      </figure>
+    </div>
+    <div class="explorer-controls">
+      <fieldset class="seg">
+        <legend>Color channel</legend>
+        <label><input type="radio" name="channel" value="L" checked><span>Achromatic</span></label>
+        <label><input type="radio" name="channel" value="A"><span>Red/Green</span></label>
+        <label><input type="radio" name="channel" value="B"><span>Yellow/Violet</span></label>
+      </fieldset>
+      <fieldset class="seg">
+        <legend>Spatial frequency</legend>
+        <label><input type="radio" name="spatial" value="low" checked><span>Low</span></label>
+        <label><input type="radio" name="spatial" value="mid"><span>Mid</span></label>
+        <label><input type="radio" name="spatial" value="high"><span>High</span></label>
+      </fieldset>
+      <fieldset class="seg">
+        <legend>Temporal frequency</legend>
+        <label><input type="radio" name="temporal" value="low" checked><span>Low</span></label>
+        <label><input type="radio" name="temporal" value="mid"><span>Mid</span></label>
+        <label><input type="radio" name="temporal" value="high"><span>High</span></label>
+      </fieldset>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>
+    Holograms trained under MSE and HoOPOE, simulating the perceptual effects of temporal multiplexing at 60 fps, 120 fps, 240 fps, and 480 fps.
+    Note that the simulation performed here is done via time averaging.
+    This is only an approximation of real-life viewing conditions.
+    Temporal artifacts like flicker are invisible in this approximation.
+  </p>
+  <fieldset class="seg fps" id="fps-select">
+    <legend>Frame rate</legend>
+    <label><input type="radio" name="fps" value="60"><span>60 fps</span></label>
+    <label><input type="radio" name="fps" value="120"><span>120 fps</span></label>
+    <label><input type="radio" name="fps" value="240"><span>240 fps</span></label>
+    <label><input type="radio" name="fps" value="480" checked><span>480 fps</span></label>
+  </fieldset>
+  <div class="compare-grid" id="compare-grid"></div>
+</section>
+
+<section id="citation">
+  <h2>Citation</h2>
+  <p>If you find HoOPOE useful, we would appreciate a citation!</p>
+  <div class="bibtex">
+    <button type="button" class="copy" id="copy-bibtex">Copy</button>
+<pre id="bibtex-text">@inproceedings{10.1145/3829340.3842313,
+author = {Chen, Ethan and Peng, Xi and Chapiro, Alexandre and Seyb, Dario and Grundmann, Michael and Marshall, Carl and Kondguli, Sushant and Chakravarthula, Praneeth and Zhu, Yuhao},
+title = {HoOPOE: A Holography-Optimized Perceptual ObjectivE function},
+year = {2026},
+isbn = {9798400728426},
+publisher = {Association for Computing Machinery},
+address = {New York, NY, USA},
+url = {https://doi.org/10.1145/3829340.3842313},
+doi = {10.1145/3829340.3842313},
+abstract = {Holographic devices must reconstruct an entire light field given a finite number of spatial light modulator (SLM) pixels, and must do so using scalar-wave diffraction from coherent illumination alone. As a result, computer-generated holography (CGH) often has speckling artifacts. We propose HoOPOE (Holography-Optimized Perceptual ObjectivE function), a CGH-specific, perceptually-aware loss function that hides speckles from human vision. HoOPOE is effective for CGH optimizations because it accounts for the human visual system’s sensitivity to spatio-temporal frequencies and color, and its parameters are tuned to maximize its performance as a loss function for CGH. We use HoOPOE to generate holograms for mesh-derived focal stacks. We then conduct a user study to benchmark HoOPOE-generated holograms against existing loss functions. HoOPOE yields the most visually pleasing results; users prefer HoOPOE 68\% of the time over the next best objective function on average.},
+booktitle = {Proceedings of the SIGGRAPH Asia 2026 Conference Papers},
+articleno = {85},
+numpages = {12},
+keywords = {Computer-Generated Holography, Perceptual Loss Functions, Image Quality Metrics, Augmented Reality},
+location = {Kuala Lumpur, Malaysia},
+series = {SA Conference Papers '26}
+}</pre>
+  </div>
+</section>
+
+</main>
+
+<footer id="credits">
+  <h2>Credits and licenses</h2>
+  <p>Some of the works below were adapted for this page. Images derived from CC BY-SA works are shared under CC BY-SA.</p>
+  <ul>
+    <li>
+      Hoopoe photograph: <a href="https://commons.wikimedia.org/wiki/File:Upupa_epops_Madrid_01.jpg">“Upupa epops Madrid 01”</a> by Keta,
+      <a href="https://creativecommons.org/licenses/by-sa/2.5/">CC BY-SA 2.5</a>.
+    </li>
+    <li>
+      Hoopoe video: <a href="https://www.youtube.com/watch?v=xm93eB8aXHE">“Eurasian hoopoe (Upupa epops) dust-bathing”</a> by M S Ram (2018),
+      <a href="https://creativecommons.org/licenses/by/3.0/">CC BY</a>.
+    </li>
+    <li>
+      Reference images were rendered from Blender demo scenes.
+      <ul>
+        <li><a href="https://www.blender.org/download/demo/splash/blender-4.0-splash.blend">Blender 4.0 – Gaku</a> by Gaku Tada, CC BY-SA.</li>
+        <li><a href="https://www.blender.org/download/demo/splash/blender-3.3-splash.blend">Blender 3.3 LTS – Scanlands</a> by Piotr Krynski, CC BY-SA.</li>
+        <li><a href="https://www.blender.org/download/demo/splash/blender-3.1-splash.zip">Blender 3.1 – Secret Deer</a> by Lorenzo Aiello, CC BY-SA.</li>
+        <li><a href="https://www.blender.org/download/demo/splash/blender-4.1-splash.blend">Blender 4.1 – Lynxsdesign</a> by Lynxsdesign, CC BY.</li>
+        <li><a href="https://www.blender.org/download/demo/splash/blender-3.5-splash.blend">Blender 3.5 – Cozy Kitchen</a> by Nicole Morena, CC BY-SA.</li>
+      </ul>
+    </li>
+    <li>
+      Typeface: <a href="https://fonts.google.com/specimen/Old+Standard+TT">Old Standard TT</a> by The Old Standard Project Authors,
+      <a href="https://openfontlicense.org">SIL Open Font License 1.1</a>.
+    </li>
+  </ul>
+</footer>
+
+<script src="js/decomposition.js" defer></script>
+<script src="js/page.js" defer></script>
+</body>
+</html>
