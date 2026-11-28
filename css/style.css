@@ -182,6 +182,9 @@ figure.decomp { max-width: 58rem; width: calc(100vw - 2.5rem); position: relativ
   gap: 2rem;
 }
 .compare-card { margin: 0; }
+.compare-card figcaption { text-align: right; margin-top: 0.35rem; }
+.compare-card .expand { font: inherit; font-size: 0.95rem; color: var(--accent); background: none; border: 0; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 0.15em; }
+.compare-card .expand:hover { color: var(--accent-strong); }
 
 .slider { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; background: var(--surface); user-select: none; touch-action: pan-y; --pos: 50%; }
 .slider img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -206,6 +209,21 @@ figure.decomp { max-width: 58rem; width: calc(100vw - 2.5rem); position: relativ
   -webkit-appearance: none; appearance: none;
 }
 .slider input[type="range"]:focus-visible ~ .knob { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+dialog.compare-dialog {
+  width: min(96vw, 1920px);
+  max-height: 96vh;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--ink);
+}
+dialog.compare-dialog::backdrop { background: rgba(43, 36, 28, 0.75); }
+dialog.compare-dialog .dialog-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; font-family: var(--serif); font-size: 1.15rem; }
+dialog.compare-dialog .slider { max-height: calc(96vh - 4rem); margin: 0 auto; }
+dialog.compare-dialog button.close { font: inherit; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 0.2rem 0.8rem; cursor: pointer; color: var(--muted); }
+dialog.compare-dialog button.close:hover { color: var(--ink); }
 
 .bibtex { position: relative; }
 .bibtex pre {

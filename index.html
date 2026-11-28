@@ -67,6 +67,20 @@
   </p>
 </section>
 
+<section id="lay-abstract">
+  <h2>Lay Abstract</h2>
+  <p>
+    Holographic displays work by altering laser beams using programmable optical components called spatial light modulators (SLMs).
+    This causes the beams to interact in complex ways, adding or canceling waves to form visuals.
+    Because light-wave interactions are complex, there is no simple equation to determine the right SLM configuration for a desired visual.
+    Instead, computer-generated holography (CGH) randomly initializes the SLM patterns, then lets them change iteratively to reduce the difference between the visual we got and the visual we want.
+    A loss function quantifies that difference.
+    HoOPOE is a loss function that improves CGH by modeling the quirks of human vision.
+    Human vision’s sensitivity to visuals of different colors and patterns that are broad or fine-grained, and changes over time that are slow or fast, differs.
+    HoOPOE leverages this by representing the desired visual as a sum of different color-spatio-temporal frequency bands, calculating a simpler loss function within each band, and then weighting the bands differently.
+  </p>
+</section>
+
 <section id="method">
   <h2>How HoOPOE works</h2>
   <p>

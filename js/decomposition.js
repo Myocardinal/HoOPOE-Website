@@ -42,7 +42,6 @@
     return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
   };
   const ramp = (t, [a, b]) => ease((t - a) / (b - a));
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function makeVideo() {
     const v = document.createElement("video");
@@ -226,7 +225,7 @@
   function goTo(k) {
     queue = [];
     holdUntil = 0;
-    if (reducedMotion || k === 0) {
+    if (k === 0) {
       t = CHAPTER_END[k];
     } else {
       t = CHAPTER_END[k - 1];
@@ -244,8 +243,7 @@
   function playAll() {
     t = 0;
     holdUntil = 0;
-    queue = reducedMotion ? [] : CHAPTER_END.slice(1).map((to) => ({ to, pause: AUTOPLAY_PAUSE }));
-    if (reducedMotion) t = CHAPTER_END[CHAPTER_END.length - 1];
+    queue = CHAPTER_END.slice(1).map((to) => ({ to, pause: AUTOPLAY_PAUSE }));
     updateChrome();
   }
 

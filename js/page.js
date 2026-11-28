@@ -33,10 +33,31 @@
   }
 
   const grid = document.getElementById("compare-grid");
+  const dialog = document.createElement("dialog");
+  dialog.className = "compare-dialog";
+  document.body.appendChild(dialog);
+
+  function openDialog(scene, pos) {
+    dialog.innerHTML = `<div class="dialog-head"><span><span class="dialog-fps">${fps}</span> fps</span>
+      <button type="button" class="close">Close</button></div>`;
+    const slider = makeSlider(scene, true);
+    slider.querySelector("input").value = pos;
+    slider.style.setProperty("--pos", `${pos}%`);
+    dialog.appendChild(slider);
+    dialog.querySelector(".close").addEventListener("click", () => dialog.close());
+    dialog.showModal();
+  }
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+
   SCENES.forEach((scene, i) => {
     const fig = document.createElement("figure");
     fig.className = "compare-card";
-    fig.appendChild(makeSlider(scene, i === 0));
+    const slider = makeSlider(scene, i === 0);
+    fig.appendChild(slider);
+    const cap = document.createElement("figcaption");
+    cap.innerHTML = '<button type="button" class="expand">Enlarge</button>';
+    cap.querySelector(".expand").addEventListener("click", () => openDialog(scene, slider.querySelector("input").value));
+    fig.appendChild(cap);
     grid.appendChild(fig);
   });
 
@@ -44,6 +65,8 @@
     input.addEventListener("change", () => {
       fps = input.value;
       document.querySelectorAll(".slider").forEach(setImages);
+      const label = dialog.querySelector(".dialog-fps");
+      if (label) label.textContent = fps;
     });
   });
 
