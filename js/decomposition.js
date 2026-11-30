@@ -69,13 +69,101 @@
   let atlas = null, exAtlas = null;
   const playable = (v) => v.readyState >= 2;
 
+  // Some browsers (seen on Firefox for Android) play the video fine but return fully transparent
+  // pixels when a <video> is drawn into a 2D canvas. Video frames are always opaque, so a
+  // transparent probe means that path is broken. In that case each frame is uploaded to a WebGL
+  // texture, drawn onto a hidden WebGL canvas, and the 2D canvas copies from that instead.
+  function makeFrameSource(v) {
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 4;
+    const pctx = probe.getContext("2d", { willReadFrequently: true });
+    let mode = "probing", gl = null, glCanvas = null, glFailed = false, directMisses = 0;
+
+    function opaque(img) {
+      try {
+        pctx.clearRect(0, 0, 4, 4);
+        pctx.drawImage(img, 0, 0, 4, 4);
+        const d = pctx.getImageData(0, 0, 4, 4).data;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+      } catch (e) { /* fall through */ }
+      return false;
+    }
+
+    function initGL() {
+      glCanvas = document.createElement("canvas");
+      gl = glCanvas.getContext("webgl", { preserveDrawingBuffer: true, alpha: false, antialias: false });
+      if (!gl) return false;
+      const shader = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER,
+        "attribute vec2 p; varying vec2 uv;" +
+        "void main() { uv = vec2(0.5 + 0.5 * p.x, 0.5 - 0.5 * p.y); gl_Position = vec4(p, 0.0, 1.0); }"));
+      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER,
+        // highp: mediump texture coordinates are too coarse for a 2088 px atlas.
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n" +
+        "varying vec2 uv; uniform sampler2D tex; void main() { gl_FragColor = texture2D(tex, uv); }"));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, "p");
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+        [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) {
+        gl.texParameteri(gl.TEXTURE_2D, k, val);
+      }
+      return true;
+    }
+
+    function uploadGL() {
+      if (glCanvas.width !== v.videoWidth || glCanvas.height !== v.videoHeight) {
+        glCanvas.width = v.videoWidth;
+        glCanvas.height = v.videoHeight;
+        gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      }
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    return {
+      get mode() { return mode; },
+      // Call once per animation frame; returns what to pass to drawImage(), or null if not ready.
+      frame() {
+        if (!playable(v) || !v.videoWidth) return null;
+        if (mode === "direct") return v;
+        if (mode === "webgl") { uploadGL(); return glCanvas; }
+        // Still probing. Browsers where the direct path works lock into "direct" on the first
+        // opaque probe and never create a WebGL context. WebGL is only tried after the direct
+        // path has come back transparent on 10 consecutive frames of a playing video.
+        if (opaque(v)) { mode = "direct"; return v; }
+        if (v.paused || v.currentTime === 0 || ++directMisses < 10) return v;
+        if (!gl && !glFailed && !initGL()) glFailed = true;
+        if (glFailed) { mode = "probing (no webgl)"; return v; }
+        try { uploadGL(); } catch (e) { glFailed = true; return v; }
+        if (opaque(glCanvas)) { mode = "webgl"; return glCanvas; }
+        return v;
+      },
+    };
+  }
+  const animSrc = makeFrameSource(video);
+  const exSrc = makeFrameSource(exVideo);
+  let animImg = null, exImg = null;
+
   function drawTile(ctx, name, x, y, size, alpha = 1) {
     if (alpha <= 0) return;
     const useBig = name === "orig" && size > 1.2 * atlas.tile;
     const [sx, sy] = useBig ? atlas.big.xy : atlas.tiles[name];
     const sw = useBig ? atlas.big.size : atlas.tile;
     ctx.globalAlpha = alpha;
-    ctx.drawImage(video, sx, sy, sw, sw, x, y, size, size);
+    ctx.drawImage(animImg, sx, sy, sw, sw, x, y, size, size);
     ctx.globalAlpha = 1;
   }
 
@@ -287,12 +375,12 @@
   });
 
   function drawExplorer() {
-    if (!exAtlas || !playable(exVideo)) return;
+    if (!exAtlas || !exImg) return;
     const bin = `${sel.channel}_${sel.spatial}_${sel.temporal}`;
     for (const { kind, canvas, ctx } of exPanes) {
       const [sx, sy] = exAtlas.tiles[`${kind}:${bin}`];
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(exVideo, sx, sy, exAtlas.tile, exAtlas.tile, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(exImg, sx, sy, exAtlas.tile, exAtlas.tile, 0, 0, canvas.width, canvas.height);
     }
   }
 
@@ -311,8 +399,9 @@
     syncPlayback();
   }, { threshold: 0.35 });
 
+  const debugEvents = [];
   function setPlaying(v, on) {
-    if (on && v.src) v.play().catch(() => {});
+    if (on && v.src) v.play().catch((e) => debugEvents.push(`${v === video ? "anim" : "explorer"}:play-rejected(${e.name})`));
     else if (!on) v.pause();
   }
 
@@ -322,10 +411,12 @@
   }
 
   function frame(now) {
+    animImg = atlas && visible.has(stage) ? animSrc.frame() : null;
+    exImg = exAtlas && visible.has(exTarget) ? exSrc.frame() : null;
     if (atlas && playable(video)) advance(now);
     else lastFrame = null;
-    if (atlas && playable(video) && visible.has(stage)) drawStage(t);
-    if (visible.has(exTarget)) drawExplorer();
+    if (animImg) drawStage(t);
+    if (exImg) drawExplorer();
     requestAnimationFrame(frame);
   }
 
@@ -367,7 +458,7 @@
     const probe = document.createElement("canvas");
     probe.width = probe.height = 16;
     const pctx = probe.getContext("2d", { willReadFrequently: true });
-    const errors = [];
+    const errors = debugEvents;
     for (const [name, v] of [["anim", video], ["explorer", exVideo]]) {
       ["error", "stalled", "suspend", "waiting"].forEach((ev) =>
         v.addEventListener(ev, () => errors.push(`${name}:${ev}${v.error ? `(${v.error.code})` : ""}`)));
@@ -391,7 +482,9 @@
         navigator.userAgent,
         `atlas=${!!atlas} stageVisible=${visible.has(stage)} t=${t.toFixed(2)} stage=${stage.width}x${stage.height}`,
         line("anim", video), line("explorer", exVideo),
+        `draw path: anim=${animSrc.mode} explorer=${exSrc.mode}`,
         `events: ${errors.slice(-6).join(" ") || "-"}`,
+      `autoplay policy: ${navigator.getAutoplayPolicy ? navigator.getAutoplayPolicy("mediaelement") : "unknown"}`,
       ].join("\n");
     }, 500);
   }
