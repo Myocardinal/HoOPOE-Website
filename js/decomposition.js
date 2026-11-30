@@ -43,11 +43,24 @@
   };
   const ramp = (t, [a, b]) => ease((t - a) / (b - a));
 
+  // Videos are attached to the DOM (tiny, nearly transparent, pinned in the viewport) rather than
+  // left detached: Firefox for Android decodes into a GPU surface that is only refreshed for
+  // videos in the document, so drawImage() on a detached video can copy a blank frame.
+  const videoHost = document.createElement("div");
+  videoHost.setAttribute("aria-hidden", "true");
+  Object.assign(videoHost.style, {
+    position: "fixed", right: "0", bottom: "0", width: "2px", height: "2px",
+    overflow: "hidden", opacity: "0.01", pointerEvents: "none", zIndex: "-1",
+  });
+  document.body.appendChild(videoHost);
+
   function makeVideo() {
     const v = document.createElement("video");
     Object.assign(v, { muted: true, loop: true, playsInline: true, preload: "auto" });
     v.setAttribute("muted", "");
     v.setAttribute("playsinline", "");
+    Object.assign(v.style, { width: "2px", height: "2px" });
+    videoHost.appendChild(v);
     return v;
   }
   const video = makeVideo();
@@ -340,6 +353,49 @@
     document.addEventListener("pointerdown", syncPlayback);
     requestAnimationFrame(frame);
   }
+
+  // Diagnostics: open the page with ?debug to show video state and a pixel probe of what
+  // drawImage() actually copies out of each video.
+  function startDebugOverlay() {
+    const box = document.createElement("pre");
+    Object.assign(box.style, {
+      position: "fixed", left: "0", bottom: "0", zIndex: "9999", margin: "0", padding: "6px",
+      font: "11px/1.3 monospace", background: "rgba(0,0,0,0.8)", color: "#0f0", maxWidth: "100vw",
+      whiteSpace: "pre-wrap", pointerEvents: "none",
+    });
+    document.body.appendChild(box);
+    const probe = document.createElement("canvas");
+    probe.width = probe.height = 16;
+    const pctx = probe.getContext("2d", { willReadFrequently: true });
+    const errors = [];
+    for (const [name, v] of [["anim", video], ["explorer", exVideo]]) {
+      ["error", "stalled", "suspend", "waiting"].forEach((ev) =>
+        v.addEventListener(ev, () => errors.push(`${name}:${ev}${v.error ? `(${v.error.code})` : ""}`)));
+    }
+    function sample(v) {
+      if (v.readyState < 2) return "n/a";
+      try {
+        pctx.clearRect(0, 0, 16, 16);
+        pctx.drawImage(v, 0, 0, 16, 16);
+        const d = pctx.getImageData(0, 0, 16, 16).data;
+        let sum = 0, alpha = 0;
+        for (let i = 0; i < d.length; i += 4) { sum += d[i] + d[i + 1] + d[i + 2]; alpha += d[i + 3]; }
+        return `mean=${(sum / (d.length / 4) / 3).toFixed(1)} alpha=${(alpha / (d.length / 4)).toFixed(0)}`;
+      } catch (e) { return `ERR ${e.name}`; }
+    }
+    const line = (name, v) =>
+      `${name}: rs=${v.readyState} ns=${v.networkState} paused=${v.paused} t=${v.currentTime.toFixed(2)} ` +
+      `${v.videoWidth}x${v.videoHeight} err=${v.error ? v.error.code : "-"} px[${sample(v)}]`;
+    setInterval(() => {
+      box.textContent = [
+        navigator.userAgent,
+        `atlas=${!!atlas} stageVisible=${visible.has(stage)} t=${t.toFixed(2)} stage=${stage.width}x${stage.height}`,
+        line("anim", video), line("explorer", exVideo),
+        `events: ${errors.slice(-6).join(" ") || "-"}`,
+      ].join("\n");
+    }, 500);
+  }
+  if (new URLSearchParams(location.search).has("debug")) startDebugOverlay();
 
   init();
 })();
