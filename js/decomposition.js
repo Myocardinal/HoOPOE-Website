@@ -54,7 +54,7 @@
   const exVideo = makeVideo();
 
   let atlas = null, exAtlas = null;
-  let ready = false, exReady = false;
+  const playable = (v) => v.readyState >= 2;
 
   function drawTile(ctx, name, x, y, size, alpha = 1) {
     if (alpha <= 0) return;
@@ -274,6 +274,7 @@
   });
 
   function drawExplorer() {
+    if (!exAtlas || !playable(exVideo)) return;
     const bin = `${sel.channel}_${sel.spatial}_${sel.temporal}`;
     for (const { kind, canvas, ctx } of exPanes) {
       const [sx, sy] = exAtlas.tiles[`${kind}:${bin}`];
@@ -294,23 +295,31 @@
         playAll();
       }
     }
-    for (const [v, target] of [[video, stage], [exVideo, exTarget]]) {
-      if (visible.has(target)) v.play().catch(() => {});
-      else v.pause();
-    }
+    syncPlayback();
   }, { threshold: 0.35 });
 
+  function setPlaying(v, on) {
+    if (on && v.src) v.play().catch(() => {});
+    else if (!on) v.pause();
+  }
+
+  function syncPlayback() {
+    setPlaying(video, visible.has(stage));
+    setPlaying(exVideo, visible.has(exTarget));
+  }
+
   function frame(now) {
-    advance(now);
-    if (ready && visible.has(stage)) drawStage(t);
-    if (exReady && visible.has(exTarget)) drawExplorer();
+    if (atlas && playable(video)) advance(now);
+    else lastFrame = null;
+    if (atlas && playable(video) && visible.has(stage)) drawStage(t);
+    if (visible.has(exTarget)) drawExplorer();
     requestAnimationFrame(frame);
   }
 
   async function load(base, v) {
     const manifest = await (await fetch(asset(`${base}.json`))).json();
     v.src = asset(`${base}.mp4`);
-    await new Promise((resolve) => v.addEventListener("loadeddata", resolve, { once: true }));
+    syncPlayback();
     return manifest;
   }
 
@@ -319,21 +328,16 @@
     window.addEventListener("resize", resizeStage);
     updateChrome();
     await document.fonts.load(`34px ${FONT}`);
-    load(ANIM, video).then((m) => {
-      atlas = m;
-      ready = true;
-      observer.observe(stage);
-    });
+    load(ANIM, video).then((m) => { atlas = m; });
+    observer.observe(stage);
     const nearExplorer = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       nearExplorer.disconnect();
-      load(EXPLORER, exVideo).then((m) => {
-        exAtlas = m;
-        exReady = true;
-        observer.observe(exTarget);
-      });
+      load(EXPLORER, exVideo).then((m) => { exAtlas = m; });
+      observer.observe(exTarget);
     }, { rootMargin: "800px 0px" });
     nearExplorer.observe(exTarget);
+    document.addEventListener("pointerdown", syncPlayback);
     requestAnimationFrame(frame);
   }
 

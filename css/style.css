@@ -252,7 +252,8 @@ footer ul { padding-left: 1.2rem; }
 footer li { margin: 0.3rem 0; }
 
 @media (max-width: 720px) {
-  .steps button { padding: 0.35rem 0.6rem; font-size: 0.85rem; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; width: 100%; border: 0; border-radius: 0; overflow: visible; background: none; }
+  .steps button, .steps button + button { border: 1px solid var(--rule); border-radius: 999px; padding: 0.4rem 0.5rem; font-size: 0.9rem; }
   .explorer-views { gap: 0.5rem; }
   .explorer-views figcaption { font-size: 0.9rem; }
   #decomp-caption { font-size: 1.05rem; min-height: 9em; }
