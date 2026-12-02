@@ -106,7 +106,8 @@ sup { font-size: 0.7em; line-height: 0; }
   transition: background-color 0.15s, color 0.15s;
 }
 .link-card svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.link-card svg.filled { fill: currentColor; stroke: none; }
+/* Filled icons (GitHub mark): the viewBox has a 1-unit margin so anti-aliased edges are not clipped. */
+.link-card svg.filled { width: 1.6rem; height: 1.6rem; margin: -0.2rem 0; fill: currentColor; stroke: none; }
 a.link-card:hover { background: var(--accent-tint); color: var(--accent-strong); }
 .link-card.disabled { color: var(--disabled-ink); border-color: var(--rule); background: var(--disabled-bg); cursor: not-allowed; }
 
